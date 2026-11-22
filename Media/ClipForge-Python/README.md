@@ -24,7 +24,13 @@ uv sync
 cp .env.example .env    # then fill in the keys you need
 ```
 
-Run commands from this folder, or set `CLIPFORGE_HOME` to it.
+Run commands from this folder, or set `CLIPFORGE_HOME` to it. Then check the machine:
+
+```bash
+uv run clipforge doctor
+```
+
+A step-by-step guide for a new machine, with links for every key, is in [docs/local-setup.md](docs/local-setup.md).
 
 ## Environment variables
 
@@ -159,6 +165,8 @@ Enable with `systemctl --user enable --now clipforge.timer`.
 | `clipforge report [--days N]` | Markdown performance report. |
 | `clipforge eval-highlights LABELS.yaml` | Check highlight ranking against hand-labelled clips (M2 acceptance). |
 | `clipforge eval-spoilers [CASES.yaml] [--live]` | Run the spoiler classifier over the labelled cases in `tests/fixtures/spoilers.yaml`. |
+| `clipforge candidates PATH [--top N] [--no-sheets]` | Print a file's top-ranked windows and write a contact sheet per window to `work/candidates/`. No LLM call, no cost. |
+| `clipforge doctor` | Check this machine's setup and say what each missing piece blocks. |
 | `clipforge jobs [--limit N]` | List recent jobs with state and failure reason. |
 | `clipforge show JOB_ID` | Print a job's script and sidecar as JSON. |
 

@@ -326,6 +326,55 @@ def run(
 
 
 @app.command()
+def doctor():
+    """Check this machine's setup and say what each missing piece blocks."""
+    from .doctor import FAIL, run_checks
+
+    try:
+        checks = run_checks(load_settings())
+    except ClipforgeError as exc:
+        _fail(exc)
+    colours = {"ok": typer.colors.GREEN, "warn": typer.colors.YELLOW, FAIL: typer.colors.RED}
+    for check in checks:
+        typer.secho(f"{check.status:<5}", fg=colours[check.status], nl=False)
+        typer.echo(f" {check.name:<22} {check.detail}")
+    failed = sum(check.status == FAIL for check in checks)
+    typer.echo(f"\n{failed} blocking problem{'s' if failed != 1 else ''}, {sum(c.status == 'warn' for c in checks)} warnings")
+    raise typer.Exit(1 if failed else 0)
+
+
+@app.command()
+def candidates(
+    path: Annotated[Path, typer.Argument(help="Footage file in the inbox or the library.")],
+    top: Annotated[int, typer.Option("--top", help="How many windows to show.")] = 5,
+    sheets: Annotated[bool, typer.Option("--sheets/--no-sheets", help="Write a contact sheet image per window.")] = True,
+):
+    """Print a file's top-ranked windows (free: no LLM call) and write contact sheets for labelling."""
+    from .analyse.inspect import contact_sheet, rank_file
+    from .analyse.transcribe import build_transcriber
+    from .pipeline import WINDOW_MARGIN_S
+
+    try:
+        settings = load_settings()
+        pipeline = Pipeline(settings, DB(settings.db_path), build_providers(settings, live=False))
+        pipeline._check_source(path)  # same source policy as `make`
+        source, out = path.expanduser().resolve(), settings.style.output
+        ranked = rank_file(source, build_transcriber(settings.providers.transcribe), out.min_s + WINDOW_MARGIN_S, out.max_s, top)
+        typer.echo(" #   start     end   score  cuts/min  audio  words/min")
+        for index, candidate in enumerate(ranked, 1):
+            span = candidate.span
+            typer.echo(
+                f"{index:>2} {span.start:>7.1f} {span.end:>7.1f}  {candidate.score:>5.2f}  {candidate.cut_rate * 60:>8.1f}  "
+                f"{candidate.energy:>5.3f}  {candidate.word_rate * 60:>9.0f}"
+            )
+            if sheets:
+                sheet = contact_sheet(source, candidate, settings.work / "candidates" / source.stem / f"{index:02d}_{span.start:.0f}s.jpg")
+                typer.echo(f"   sheet: {sheet}")
+    except ClipforgeError as exc:
+        _fail(exc)
+
+
+@app.command()
 def jobs(limit: Annotated[int, typer.Option(help="How many recent jobs to list.")] = 20):
     """List recent jobs and their states."""
     try:
